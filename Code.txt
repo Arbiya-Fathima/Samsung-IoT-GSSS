@@ -1,0 +1,69 @@
+import RPi.GPIO as GPIO
+import time
+import requests
+
+TRIG = 23
+ECHO = 24
+PIR = 17
+RED_LED = 27
+GREEN_LED = 22
+
+SCRIPT_URL = "PASTE_YOUR_WEBAPP_URL_HERE"
+
+GPIO.setmode(GPIO.BCM)
+
+GPIO.setup(TRIG, GPIO.OUT)
+GPIO.setup(ECHO, GPIO.IN)
+GPIO.setup(PIR, GPIO.IN)
+
+GPIO.setup(RED_LED, GPIO.OUT)
+GPIO.setup(GREEN_LED, GPIO.OUT)
+
+def measure_distance():
+
+    GPIO.output(TRIG, True)
+    time.sleep(0.00001)
+    GPIO.output(TRIG, False)
+
+    while GPIO.input(ECHO) == 0:
+        pulse_start = time.time()
+
+    while GPIO.input(ECHO) == 1:
+        pulse_end = time.time()
+
+    duration = pulse_end - pulse_start
+    distance = duration * 17150
+
+    return round(distance,2)
+
+try:
+
+    while True:
+
+        distance = measure_distance()
+        user = GPIO.input(PIR)
+
+        if distance <= 10:
+            status = "Fume Hood Safe"
+            GPIO.output(GREEN_LED, True)
+            GPIO.output(RED_LED, False)
+        else:
+            status = "Fume Hood Unsafe"
+            GPIO.output(RED_LED, True)
+            GPIO.output(GREEN_LED, False)
+
+        user_status = "User Present" if user else "No User"
+
+        print(status, "|", user_status, "| Distance:", distance)
+
+        url = SCRIPT_URL + "?status=" + status + "&user=" + user_status + "&distance=" + str(distance)
+
+        try:
+            requests.get(url)
+        except:
+            print("Failed to send data")
+
+        time.sleep(5)
+
+except KeyboardInterrupt:
+    GPIO.cleanup()
